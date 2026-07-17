@@ -1,6 +1,6 @@
 export type PaymentStatus = "belum_bayar" | "lunas";
 export type PaymentMethod = "cash" | "transfer" | "qris";
-export type DeliveryStatus = "pending" | "assigned" | "shipped" | "delivered" | "cancelled";
+export type DeliveryStatus = "pending" | "shipped" | "delivered";
 export type BranchCode = "bandung" | "kbp" | "karawang";
 
 export interface Branch {

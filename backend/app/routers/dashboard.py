@@ -42,7 +42,7 @@ def dashboard_summary(
         .select_from(Order)
         .where(
             Order.shipping_date == target_date,
-            Order.delivery_status.in_([DeliveryStatus.pending, DeliveryStatus.assigned, DeliveryStatus.shipped]),
+            Order.delivery_status.in_([DeliveryStatus.pending, DeliveryStatus.shipped]),
         )
     ) or 0
 

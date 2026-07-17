@@ -66,7 +66,8 @@ export default function AdminSidebar({ onNavigate, showClose, onClose }: Props) 
               key={item.href}
               href={item.href}
               onClick={onNavigate}
-              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+              aria-current={active ? "page" : undefined}
+              className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50 ${
                 active ? "bg-white/15 text-white" : "text-white/70 hover:bg-white/10 hover:text-white"
               }`}
             >
@@ -84,7 +85,7 @@ export default function AdminSidebar({ onNavigate, showClose, onClose }: Props) 
             onNavigate?.();
             logout();
           }}
-          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white/70 hover:bg-white/10"
+          className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white/70 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
         >
           <LogOut className="h-4 w-4" />
           Keluar

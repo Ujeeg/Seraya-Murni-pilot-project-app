@@ -18,11 +18,28 @@ apps/admin-web/    Panel Admin (Next.js)
 
 ## Menjalankan
 
-### 1. Database
+### Otomatis (Windows, pertama kali)
+```powershell
+.\scripts\dev-setup.ps1
+```
+Lalu jalankan API + Admin Web seperti instruksi di akhir script.
+
+### Manual
+
+#### 1. Database
 ```bash
 cd database
 docker compose up -d
-python migrate.py
+python migrate.py              # penuh (jika semua Excel ada)
+python migrate.py --marketing-only   # hanya marketing
+```
+
+Seed data dummy untuk testing (tanpa Excel):
+```bash
+cd backend
+# Windows PowerShell:
+$env:PYTHONPATH = (Get-Location).Path
+python scripts/seed_dummy.py
 ```
 
 ### 2. API Backend

@@ -75,7 +75,7 @@ def pending_map(
     target = shipping_date or date.today()
     filters = [
         Order.shipping_date == target,
-        Order.delivery_status.in_([DeliveryStatus.pending, DeliveryStatus.assigned]),
+        Order.delivery_status.in_([DeliveryStatus.pending, DeliveryStatus.shipped]),
     ]
     if branch_code:
         filters.append(Order.branch.has(code=branch_code))
@@ -119,7 +119,10 @@ def get_order(order_id: UUID, db: Session = Depends(get_db), _: object = Depends
 def create_order_endpoint(payload: OrderCreate, db: Session = Depends(get_db), _: object = Depends(require_admin)):
     order = create_order(db, payload.model_dump())
     db.commit()
-    return db.scalar(order_query_with_relations().where(Order.id == order.id))
+    created = db.scalars(order_query_with_relations().where(Order.id == order.id)).unique().first()
+    if not created:
+        raise HTTPException(status_code=500, detail="Gagal memuat order baru")
+    return created
 
 
 @router.patch("/{order_id}/payment", response_model=OrderOut)
@@ -151,10 +154,8 @@ def assign_courier(
         raise HTTPException(status_code=404, detail="Order tidak ditemukan")
     if payload.courier_id is not None:
         order.courier_id = payload.courier_id
-        order.delivery_status = payload.delivery_status or DeliveryStatus.assigned
     else:
         order.courier_id = None
-        order.delivery_status = DeliveryStatus.pending
     order.updated_at = datetime.now(UTC)
     db.commit()
     return db.scalar(order_query_with_relations().where(Order.id == order_id))
@@ -170,6 +171,9 @@ def update_status(
     order = db.get(Order, order_id)
     if not order:
         raise HTTPException(status_code=404, detail="Order tidak ditemukan")
+    allowed = {DeliveryStatus.pending, DeliveryStatus.shipped, DeliveryStatus.delivered}
+    if payload.delivery_status not in allowed:
+        raise HTTPException(status_code=400, detail="Status harus pending, shipped, atau delivered")
     order.delivery_status = payload.delivery_status
     order.updated_at = datetime.now(UTC)
     db.commit()

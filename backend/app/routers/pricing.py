@@ -12,6 +12,7 @@ from app.services.orders import (
     calculate_bottle_deposit,
     calculate_deposit_bottles,
     calculate_order_prices,
+    pricing_formula_label,
 )
 
 router = APIRouter(prefix="/pricing", tags=["pricing"])
@@ -35,16 +36,19 @@ def calculate_price(
     deposit_bottles = calculate_deposit_bottles(qty_bottles, bottles_on_customer)
     suggested_deposit = calculate_bottle_deposit(qty_bottles, bottles_on_customer)
     milk_price, deposit, total_price = calculate_order_prices(
+        db,
         qty_bottles,
         bottles_on_customer=bottles_on_customer,
         bottle_deposit=bottle_deposit,
     )
+    pairs, singles = qty_bottles // 2, qty_bottles % 2
+    formula_tpl = pricing_formula_label(db)
     return {
         "qty_bottles": qty_bottles,
         "milk_price": float(milk_price),
         "bottle_deposit": float(deposit),
         "total_price": float(total_price),
-        "formula": f"{qty_bottles // 2}×74rb + {qty_bottles % 2}×38rb",
+        "formula": formula_tpl.format(pairs=pairs, singles=singles),
         "bottles_on_customer": bottles_on_customer,
         "deposit_bottles": deposit_bottles,
         "suggested_deposit": float(suggested_deposit),

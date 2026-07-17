@@ -9,8 +9,8 @@ import { brand } from "@/lib/brand";
 
 export default function LoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("admin@origimilk.local");
-  const [password, setPassword] = useState("admin123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -108,7 +108,7 @@ export default function LoginPage() {
             required
           />
 
-          {error && <p className="mt-3 text-sm text-danger">{error}</p>}
+          {error && <p className="mt-3 text-sm text-danger" role="alert">{error}</p>}
 
           <button type="submit" disabled={loading} className="btn-primary mt-6 w-full disabled:opacity-60">
             {loading ? "Masuk..." : "Masuk"}

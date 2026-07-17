@@ -2,9 +2,9 @@
 """
 Migrasi data Origimilk dari Excel (AppSheet) ke PostgreSQL.
 Sumber:
-  - Database_Marketing.xlsx
-  - Laporan Lapangan Produksi.xlsx
-  - Absen Karyawan.xlsx
+  - DatabaseOrigimilkMarketing .xlsx / Database_Marketing.xlsx
+  - Laporan Lapangan Produksi.xlsx (opsional)
+  - Absen Karyawan.xlsx (opsional)
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from pathlib import Path
 import openpyxl
 import psycopg2
 import psycopg2.extras
+import bcrypt
 
 # ---------------------------------------------------------------------------
 # Konfigurasi
@@ -30,8 +31,13 @@ BASE_DIR = Path(__file__).parent
 SCHEMA_FILE = BASE_DIR / "schema.sql"
 DOWNLOADS = Path.home() / "Downloads"
 
+MARKETING_FILE_CANDIDATES = [
+    DOWNLOADS / "DatabaseOrigimilkMarketing .xlsx",
+    DOWNLOADS / "DatabaseOrigimilkMarketing.xlsx",
+    DOWNLOADS / "Database_Marketing.xlsx",
+]
+
 FILES = {
-    "marketing": DOWNLOADS / "Database_Marketing.xlsx",
     "production": DOWNLOADS / "Laporan Lapangan Produksi.xlsx",
     "attendance": DOWNLOADS / "Absen Karyawan.xlsx",
 }
@@ -55,10 +61,23 @@ SHIPPING_AREA_CODE = {
 
 DEPOSIT_PER_BOTTLE = Decimal("10000")
 
+ADMIN_EMAIL = "admin@origimilk.local"
+ADMIN_PASSWORD = "admin123"
+
 
 # ---------------------------------------------------------------------------
 # Utilitas parsing
 # ---------------------------------------------------------------------------
+
+def resolve_marketing_file() -> Path:
+    for path in MARKETING_FILE_CANDIDATES:
+        if path.exists():
+            return path
+    raise FileNotFoundError(
+        "File marketing tidak ditemukan. Salah satu dari:\n"
+        + "\n".join(f"  - {p}" for p in MARKETING_FILE_CANDIDATES)
+    )
+
 
 def sheet_rows(path: Path, sheet: str | int = 0) -> list[tuple]:
     wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
@@ -66,7 +85,20 @@ def sheet_rows(path: Path, sheet: str | int = 0) -> list[tuple]:
         ws = wb.worksheets[sheet]
     else:
         ws = wb[sheet]
-    return list(ws.iter_rows(values_only=True))
+    rows = list(ws.iter_rows(values_only=True))
+    wb.close()
+    return rows
+
+
+def row_to_dict(headers: list, row: tuple) -> dict:
+    """Zip baris Excel ke dict; abaikan kolom tanpa nama header."""
+    result: dict = {}
+    for raw_header, value in zip(headers, row):
+        key = to_str(raw_header)
+        if not key:
+            continue
+        result[key] = value
+    return result
 
 
 def is_empty_row(row: tuple) -> bool:
@@ -151,11 +183,48 @@ def parse_payment_method(val) -> str | None:
 
 def parse_delivery_status(val) -> str:
     s = (to_str(val) or "").lower()
-    if s == "delivered":
+    if s in ("delivered", "selesai"):
         return "delivered"
     if s == "shipped":
         return "shipped"
+    if s == "assigned":
+        return "assigned"
+    # Format AppSheet baru: "Ordered" = belum dikirim
+    if s in ("ordered", "pending", "order"):
+        return "pending"
     return "pending"
+
+
+def parse_order_prices(data: dict, qty_bottles: int) -> tuple[Decimal, Decimal, Decimal]:
+    """
+    Dukung dua format Excel:
+    - Lama: milk_price + bottle_price
+    - Baru (AppSheet): price (+ optional total_price, deposit terpisah tidak ada)
+    """
+    milk = to_decimal(data.get("milk_price"))
+    deposit = to_decimal(data.get("bottle_price"))
+
+    if milk == 0 and data.get("price") is not None:
+        milk = to_decimal(data.get("price"))
+
+    total = to_decimal(data.get("total_price"))
+    if total == 0 and milk > 0:
+        total = milk + deposit
+    elif total > 0 and deposit == 0 and milk > 0:
+        deposit = max(Decimal("0"), total - milk)
+    elif total == 0:
+        total = milk + deposit
+
+    if milk == 0 and total > 0:
+        milk = total
+
+    # Jika masih nol, perkirakan dari tier produk
+    if milk == 0 and qty_bottles > 0:
+        tier = {1: Decimal("35000"), 2: Decimal("65000"), 3: Decimal("100000"), 5: Decimal("160000")}
+        milk = tier.get(qty_bottles, Decimal("35000") * qty_bottles)
+        total = milk + deposit
+
+    return milk, deposit, total
 
 
 def parse_churn(val) -> str:
@@ -332,20 +401,84 @@ def migrate_employees(conn, mapper: IdMapper, branch_ids: dict[str, uuid.UUID], 
         stats["employees"] += 1
 
 
-def migrate_couriers(conn, mapper: IdMapper, branch_ids: dict[str, uuid.UUID], stats: dict):
-    rows = sheet_rows(FILES["marketing"], "courier")
+def migrate_marketing_branches(conn, marketing_path: Path, branch_ids: dict[str, uuid.UUID], stats: dict):
+    """Perbarui cabang & daftar legacy branch_id dari sheet branch."""
+    try:
+        rows = sheet_rows(marketing_path, "branch")
+    except Exception:
+        return
+
+    headers = [to_str(h) for h in rows[0]]
+    for row in rows[1:]:
+        if is_empty_row(row):
+            continue
+        data = row_to_dict(headers, row)
+        legacy_id = to_str(data.get("branch_id"))
+        area = (to_str(data.get("branch_area")) or "").lower()
+        if not legacy_id or not area:
+            continue
+
+        branch_code = area if area in branch_ids else MARKETING_BRANCH_CODE.get(legacy_id)
+        if not branch_code or branch_code not in branch_ids:
+            continue
+
+        MARKETING_BRANCH_CODE[legacy_id] = branch_code
+        lat, lng = parse_latlong(data.get("latlong"))
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE branches
+                SET phone = COALESCE(%s, phone),
+                    address = COALESCE(%s, address),
+                    latitude = COALESCE(%s, latitude),
+                    longitude = COALESCE(%s, longitude),
+                    gmaps_link = COALESCE(%s, gmaps_link)
+                WHERE code = %s
+                """,
+                (
+                    parse_phone(data.get("phone_number")),
+                    to_str(data.get("address")),
+                    lat,
+                    lng,
+                    to_str(data.get("gmaps_link")),
+                    branch_code,
+                ),
+            )
+        stats["branches_updated"] += 1
+
+
+def migrate_couriers(conn, mapper: IdMapper, branch_ids: dict[str, uuid.UUID], stats: dict, marketing_path: Path):
+    # Infer cabang kurir dari order
+    order_rows = sheet_rows(marketing_path, "orders")
+    order_headers = [to_str(h) for h in order_rows[0]]
+    courier_branch_votes: dict[str, Counter] = defaultdict(Counter)
+    for row in order_rows[1:]:
+        if is_empty_row(row):
+            continue
+        od = row_to_dict(order_headers, row)
+        courier_legacy = to_str(od.get("courier_id"))
+        bid = to_str(od.get("branch_id"))
+        if courier_legacy and bid:
+            code = MARKETING_BRANCH_CODE.get(bid, "bandung")
+            courier_branch_votes[courier_legacy][code] += 1
+
+    rows = sheet_rows(marketing_path, "courier")
     headers = [to_str(h) for h in rows[0]]
 
     for row in rows[1:]:
         if is_empty_row(row):
             continue
-        data = dict(zip(headers, row))
+        data = row_to_dict(headers, row)
         legacy_id = to_str(data.get("courier_id"))
         if not legacy_id:
             continue
 
+        if legacy_id in courier_branch_votes:
+            branch_code = courier_branch_votes[legacy_id].most_common(1)[0][0]
+        else:
+            branch_code = "bandung"
+
         new_id = uuid.uuid4()
-        # Kurir marketing tidak punya branch eksplisit — default bandung
         with conn.cursor() as cur:
             cur.execute(
                 """
@@ -354,7 +487,7 @@ def migrate_couriers(conn, mapper: IdMapper, branch_ids: dict[str, uuid.UUID], s
                 """,
                 (
                     str(new_id),
-                    str(branch_ids["bandung"]),
+                    str(branch_ids[branch_code]),
                     to_str(data.get("courier_name")) or "Unknown",
                     parse_phone(data.get("phone_number")) or "",
                 ),
@@ -363,29 +496,29 @@ def migrate_couriers(conn, mapper: IdMapper, branch_ids: dict[str, uuid.UUID], s
         stats["couriers"] += 1
 
 
-def migrate_customers(conn, mapper: IdMapper, branch_ids: dict[str, uuid.UUID], stats: dict):
+def migrate_customers(conn, mapper: IdMapper, branch_ids: dict[str, uuid.UUID], stats: dict, marketing_path: Path):
     # Tentukan branch dominan per customer dari orders
-    order_rows = sheet_rows(FILES["marketing"], "orders")
+    order_rows = sheet_rows(marketing_path, "orders")
     order_headers = [to_str(h) for h in order_rows[0]]
     customer_branch_votes: dict[str, Counter] = defaultdict(Counter)
 
     for row in order_rows[1:]:
         if is_empty_row(row):
             continue
-        od = dict(zip(order_headers, row))
+        od = row_to_dict(order_headers, row)
         cid = to_str(od.get("customer_id"))
         bid = to_str(od.get("branch_id"))
         if cid and bid:
             code = MARKETING_BRANCH_CODE.get(bid, "bandung")
             customer_branch_votes[cid][code] += 1
 
-    rows = sheet_rows(FILES["marketing"], "customers")
+    rows = sheet_rows(marketing_path, "customers")
     headers = [to_str(h) for h in rows[0]]
 
     for row in rows[1:]:
         if is_empty_row(row):
             continue
-        data = dict(zip(headers, row))
+        data = row_to_dict(headers, row)
         legacy_id = to_str(data.get("customer_id"))
         if not legacy_id:
             continue
@@ -430,8 +563,8 @@ def migrate_customers(conn, mapper: IdMapper, branch_ids: dict[str, uuid.UUID], 
         stats["customers"] += 1
 
 
-def migrate_orders(conn, mapper: IdMapper, branch_ids: dict[str, uuid.UUID], stats: dict):
-    rows = sheet_rows(FILES["marketing"], "orders")
+def migrate_orders(conn, mapper: IdMapper, branch_ids: dict[str, uuid.UUID], stats: dict, marketing_path: Path):
+    rows = sheet_rows(marketing_path, "orders")
     headers = [to_str(h) for h in rows[0]]
 
     # Map product by qty
@@ -444,7 +577,7 @@ def migrate_orders(conn, mapper: IdMapper, branch_ids: dict[str, uuid.UUID], sta
     for row in rows[1:]:
         if is_empty_row(row):
             continue
-        data = dict(zip(headers, row))
+        data = row_to_dict(headers, row)
         legacy_id = to_str(data.get("order_id"))
         if not legacy_id:
             continue
@@ -465,9 +598,7 @@ def migrate_orders(conn, mapper: IdMapper, branch_ids: dict[str, uuid.UUID], sta
         qty = to_int(data.get("qty_botol"), 1)
         product_id = product_by_qty.get(qty)
 
-        milk_price = to_decimal(data.get("milk_price"))
-        bottle_deposit = to_decimal(data.get("bottle_price"))
-        total_price = milk_price + bottle_deposit
+        milk_price, bottle_deposit, total_price = parse_order_prices(data, qty)
 
         new_id = uuid.uuid4()
         with conn.cursor() as cur:
@@ -510,7 +641,7 @@ def migrate_orders(conn, mapper: IdMapper, branch_ids: dict[str, uuid.UUID], sta
                 ),
             )
 
-            photo = to_str(data.get("Photo"))
+            photo = to_str(data.get("Photo") or data.get("photo"))
             if photo:
                 cur.execute(
                     "INSERT INTO order_photos (order_id, photo_url) VALUES (%s, %s)",
@@ -800,17 +931,45 @@ def apply_schema(conn):
         cur.execute(sql)
 
 
-def verify_files():
+def seed_admin_user(conn):
+    """Buat akun admin default untuk testing."""
+    with conn.cursor() as cur:
+        cur.execute("SELECT id FROM users WHERE email = %s", (ADMIN_EMAIL,))
+        if cur.fetchone():
+            print(f"Admin sudah ada: {ADMIN_EMAIL}")
+            return
+
+        password_hash = bcrypt.hashpw(ADMIN_PASSWORD.encode(), bcrypt.gensalt()).decode()
+        cur.execute(
+            """
+            INSERT INTO users (id, email, password_hash, full_name, role, is_active, created_at, updated_at)
+            VALUES (gen_random_uuid(), %s, %s, %s, 'admin', TRUE, NOW(), NOW())
+            """,
+            (ADMIN_EMAIL, password_hash, "Admin Seraya"),
+        )
+        print("Admin user dibuat:")
+        print(f"  Email   : {ADMIN_EMAIL}")
+        print(f"  Password: {ADMIN_PASSWORD}")
+
+
+def verify_files(marketing_only: bool = False) -> Path:
+    marketing_path = resolve_marketing_file()
+    print(f"Marketing: {marketing_path}")
+
+    if marketing_only:
+        return marketing_path
+
     missing = [k for k, p in FILES.items() if not p.exists()]
     if missing:
-        print("File tidak ditemukan:")
+        print("File opsional tidak ditemukan (modul akan dilewati):")
         for k in missing:
             print(f"  - {FILES[k]}")
-        sys.exit(1)
+    return marketing_path
 
 
 def main():
-    verify_files()
+    marketing_only = "--marketing-only" in sys.argv
+    marketing_path = verify_files(marketing_only=marketing_only)
 
     print("Menghubungkan ke PostgreSQL...")
     conn = psycopg2.connect(DB_URL)
@@ -829,32 +988,47 @@ def main():
         mapper = IdMapper(conn)
         stats: dict[str, int] = defaultdict(int)
 
-        print("Migrasi suppliers...")
-        migrate_suppliers(conn, mapper, stats)
-        conn.commit()
-
-        print("Migrasi employees...")
-        migrate_employees(conn, mapper, branch_ids, stats)
+        print("Migrasi branch (marketing)...")
+        migrate_marketing_branches(conn, marketing_path, branch_ids, stats)
+        register_branch_legacy_ids(conn, branch_ids)
         conn.commit()
 
         print("Migrasi couriers...")
-        migrate_couriers(conn, mapper, branch_ids, stats)
+        migrate_couriers(conn, mapper, branch_ids, stats, marketing_path)
         conn.commit()
 
         print("Migrasi customers...")
-        migrate_customers(conn, mapper, branch_ids, stats)
+        migrate_customers(conn, mapper, branch_ids, stats, marketing_path)
         conn.commit()
 
         print("Migrasi orders...")
-        migrate_orders(conn, mapper, branch_ids, stats)
+        migrate_orders(conn, mapper, branch_ids, stats, marketing_path)
         conn.commit()
 
-        print("Migrasi production...")
-        migrate_production(conn, mapper, branch_ids, stats)
-        conn.commit()
+        if not marketing_only and FILES["production"].exists():
+            print("Migrasi suppliers...")
+            migrate_suppliers(conn, mapper, stats)
+            conn.commit()
 
-        print("Migrasi attendances...")
-        migrate_attendances(conn, mapper, stats)
+            print("Migrasi production...")
+            migrate_production(conn, mapper, branch_ids, stats)
+            conn.commit()
+        else:
+            print("Lewati produksi (file tidak ada atau --marketing-only).")
+
+        if not marketing_only and FILES["attendance"].exists():
+            print("Migrasi employees...")
+            migrate_employees(conn, mapper, branch_ids, stats)
+            conn.commit()
+
+            print("Migrasi attendances...")
+            migrate_attendances(conn, mapper, stats)
+            conn.commit()
+        else:
+            print("Lewati absensi (file tidak ada atau --marketing-only).")
+
+        print("Seed admin user...")
+        seed_admin_user(conn)
         conn.commit()
 
         print("\n=== Migrasi Selesai ===")

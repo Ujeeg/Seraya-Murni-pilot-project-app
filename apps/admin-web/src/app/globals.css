@@ -72,11 +72,11 @@ input, select, textarea, button {
 }
 
 .btn-primary {
-  @apply rounded-xl bg-terracotta px-4 py-2.5 text-sm font-medium text-white transition hover:bg-terracotta-light;
+  @apply rounded-xl bg-terracotta px-4 py-2.5 text-sm font-medium text-white transition hover:bg-terracotta-light focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 focus-visible:ring-offset-background;
 }
 
 .btn-secondary {
-  @apply rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-medium transition hover:bg-accent;
+  @apply rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-medium transition hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background;
 }
 
 .input-field {
@@ -113,13 +113,70 @@ input, select, textarea, button {
 }
 
 .table-responsive {
-  @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
+  @apply max-w-full overflow-x-auto;
+}
+
+@media (max-width: 1023px) {
+  html.admin-app,
+  html.admin-app body {
+    height: 100%;
+    max-width: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  .admin-mobile-shell {
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    height: auto;
+    background: var(--background);
+  }
+}
+
+@media (min-width: 1024px) {
+  html.admin-app,
+  html.admin-app body {
+    height: auto;
+    overflow: visible;
+  }
+
+  .admin-mobile-shell {
+    position: static;
+    min-height: 100vh;
+    overflow: visible;
+  }
 }
 
 @supports (padding-bottom: env(safe-area-inset-bottom)) {
   .mobile-bottom-nav {
     padding-bottom: env(safe-area-inset-bottom);
   }
+}
+
+.mobile-bottom-nav {
+  position: relative;
+  z-index: 50;
+  box-sizing: border-box;
+  width: 100%;
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  background: var(--card);
+  box-shadow: 0 -4px 16px rgba(45, 35, 30, 0.08);
+}
+
+/* Tinggi bottom nav mobile (untuk padding konten) */
+:root {
+  --mobile-nav-height: 4.25rem;
+}
+
+.orders-page {
+  @apply min-w-0 max-w-full space-y-6;
+}
+
+.orders-table-panel {
+  @apply min-w-0 max-w-full overflow-x-auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .toggle-track {

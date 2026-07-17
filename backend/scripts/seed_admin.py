@@ -26,7 +26,7 @@ def main():
             id=uuid4(),
             email=ADMIN_EMAIL,
             password_hash=hash_password(ADMIN_PASSWORD),
-            full_name="Admin Origimilk",
+            full_name="Admin Seraya",
             role=UserRole.admin,
             is_active=True,
             created_at=datetime.now(UTC),

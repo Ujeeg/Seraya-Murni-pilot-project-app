@@ -9,15 +9,32 @@ from app.models.entities import Courier, Customer, Order, Product
 from app.models.enums import DeliveryStatus
 
 DEPOSIT_PER_BOTTLE = Decimal("10000")
-PRICE_ONE_BOTTLE = Decimal("38000")
-PRICE_TWO_BOTTLES = Decimal("74000")
+# Fallback jika tabel products kosong (sesuai seed schema.sql)
+FALLBACK_PRICE_ONE = Decimal("35000")
+FALLBACK_PRICE_TWO = Decimal("65000")
 
 
-def calculate_milk_price(qty_bottles: int) -> Decimal:
-    """1 botol=38rb, 2 botol=74rb, 3=74+38, 4=74+74, dst."""
+def calculate_milk_price(db: Session, qty_bottles: int) -> Decimal:
+    """Harga susu dari tabel products; qty tidak ada di tier → kombinasi 2+1 botol."""
+    exact = get_product_for_qty(db, qty_bottles)
+    if exact:
+        return exact.milk_price
+
+    p1 = get_product_for_qty(db, 1)
+    p2 = get_product_for_qty(db, 2)
+    price_one = p1.milk_price if p1 else FALLBACK_PRICE_ONE
+    price_two = p2.milk_price if p2 else FALLBACK_PRICE_TWO
     pairs = qty_bottles // 2
     singles = qty_bottles % 2
-    return pairs * PRICE_TWO_BOTTLES + singles * PRICE_ONE_BOTTLE
+    return pairs * price_two + singles * price_one
+
+
+def pricing_formula_label(db: Session) -> str:
+    p1 = get_product_for_qty(db, 1)
+    p2 = get_product_for_qty(db, 2)
+    one = int(p1.milk_price) // 1000 if p1 else 35
+    two = int(p2.milk_price) // 1000 if p2 else 65
+    return f"{{pairs}}×{two}rb + {{singles}}×{one}rb"
 
 
 def get_product_for_qty(db: Session, qty_bottles: int) -> Product | None:
@@ -43,13 +60,13 @@ def calculate_bottle_deposit(
 
 
 def calculate_order_prices(
+    db: Session,
     qty_bottles: int,
-    _product: Product | None = None,
     *,
     bottles_on_customer: int = 0,
     bottle_deposit: Decimal | None = None,
 ) -> tuple[Decimal, Decimal, Decimal]:
-    milk_price = calculate_milk_price(qty_bottles)
+    milk_price = calculate_milk_price(db, qty_bottles)
     deposit = calculate_bottle_deposit(qty_bottles, bottles_on_customer, bottle_deposit)
     total_price = milk_price + deposit
     return milk_price, deposit, total_price
@@ -77,8 +94,8 @@ def create_order(db: Session, data: dict) -> Order:
     if deposit_override is not None:
         deposit_override = Decimal(str(deposit_override))
     milk_price, bottle_deposit, total_price = calculate_order_prices(
+        db,
         qty,
-        product,
         bottles_on_customer=bottles_on,
         bottle_deposit=deposit_override,
     )
@@ -98,7 +115,7 @@ def create_order(db: Session, data: dict) -> Order:
         order_channel=data.get("order_channel"),
         order_date=date.today(),
         shipping_date=shipping_date,
-        delivery_status=DeliveryStatus.assigned if data.get("courier_id") else DeliveryStatus.pending,
+        delivery_status=DeliveryStatus.pending,
         notes=data.get("notes"),
         created_at=datetime.now(UTC),
         updated_at=datetime.now(UTC),

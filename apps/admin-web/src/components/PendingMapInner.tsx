@@ -67,7 +67,7 @@ export default function PendingMapInner({ items, onSelect, mapKey }: Props) {
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-2xl bg-white/70 p-4 text-center text-sm text-muted">
           {items.length > 0
             ? "Order ada, tapi belum ada koordinat GPS customer. Edit customer untuk set lokasi."
-            : "Belum ada order pending untuk tanggal ini."}
+            : "Belum ada order pending/dikirim untuk tanggal ini."}
         </div>
       )}
     </div>

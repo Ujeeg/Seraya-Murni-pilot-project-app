@@ -38,10 +38,31 @@ export default function DashboardPage() {
   const today = new Date().toISOString().slice(0, 10);
   const [date, setDate] = useState(today);
   const [data, setData] = useState<DashboardSummary | null>(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    api<DashboardSummary>(`/api/v1/dashboard/summary?shipping_date=${date}`, {}, getToken()).then(setData);
+    setError("");
+    setData(null);
+    api<DashboardSummary>(`/api/v1/dashboard/summary?shipping_date=${date}`, {}, getToken())
+      .then(setData)
+      .catch(() => {
+        setError(
+          "Tidak bisa menghubungi API backend. Pastikan server API jalan di http://localhost:8000",
+        );
+      });
   }, [date]);
+
+  if (error) {
+    return (
+      <div className="alert-error space-y-2" role="alert">
+        <p className="font-medium">{error}</p>
+        <p className="text-sm">
+          Jalankan: <code className="rounded bg-white/50 px-1">cd backend</code> lalu{" "}
+          <code className="rounded bg-white/50 px-1">python -m uvicorn app.main:app --reload --port 8000</code>
+        </p>
+      </div>
+    );
+  }
 
   if (!data) {
     return <DashboardSkeleton />;
@@ -62,10 +83,11 @@ export default function DashboardPage() {
         </div>
         <Milk className="absolute -right-4 -top-4 h-32 w-32 text-white/10" />
         <div className="relative z-10 mt-4">
-          <label className="text-xs text-white/70">Tanggal kirim</label>
+          <label htmlFor="dashboard-date" className="text-xs text-white/70">Tanggal kirim</label>
           <input
+            id="dashboard-date"
             type="date"
-            className="mt-1 rounded-xl border-0 bg-white/15 px-3 py-2 text-sm text-white backdrop-blur"
+            className="mt-1 rounded-xl border-0 bg-white/15 px-3 py-2 text-sm text-white backdrop-blur focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/50"
             value={date}
             onChange={(e) => setDate(e.target.value)}
           />

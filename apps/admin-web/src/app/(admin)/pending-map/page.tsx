@@ -62,18 +62,31 @@ export default function PendingMapPage() {
 
       <div className="flex flex-wrap items-end gap-3">
         <div>
-          <label className="text-xs text-muted">Tanggal kirim</label>
-          <input type="date" className="input-field mt-1" value={date} onChange={(e) => setDate(e.target.value)} />
+          <label htmlFor="pending-map-date" className="text-xs text-muted">Tanggal kirim</label>
+          <input
+            id="pending-map-date"
+            type="date"
+            className="input-field mt-1"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+          />
         </div>
-        <div className="flex flex-wrap gap-2">
-          <button onClick={() => setBranchCode("")} className={`btn-secondary !py-1.5 !text-xs ${!branchCode ? "!bg-accent" : ""}`}>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter cabang">
+          <button
+            type="button"
+            onClick={() => setBranchCode("")}
+            className={`btn-secondary !py-1.5 !text-xs ${!branchCode ? "!bg-accent" : ""}`}
+            aria-pressed={!branchCode}
+          >
             Semua
           </button>
           {branches.map((b) => (
             <button
               key={b.id}
+              type="button"
               onClick={() => setBranchCode(b.code)}
               className={`btn-secondary !py-1.5 !text-xs ${branchCode === b.code ? "!bg-accent" : ""}`}
+              aria-pressed={branchCode === b.code}
             >
               {b.name}
             </button>
@@ -81,9 +94,12 @@ export default function PendingMapPage() {
         </div>
       </div>
 
-      <div className="relative">
+      <div className="relative" aria-busy={loading}>
         {loading && (
-          <div className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-white/60 text-sm text-muted">
+          <div
+            className="absolute inset-0 z-10 flex items-center justify-center rounded-2xl bg-white/60 text-sm text-muted"
+            aria-live="polite"
+          >
             Memuat...
           </div>
         )}
@@ -114,17 +130,23 @@ export default function PendingMapPage() {
               <div
                 key={item.order_id}
                 className={`card p-4 transition ${selectedId === item.order_id ? "ring-2 ring-primary" : ""}`}
-                onClick={() => setSelectedId(item.order_id)}
               >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <p className="font-medium">{item.customer_name}</p>
-                    <p className="text-xs text-muted">{item.order_number} · {item.branch_name}</p>
+                <button
+                  type="button"
+                  className="w-full cursor-pointer text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50 focus-visible:ring-offset-2 focus-visible:ring-offset-card rounded-lg"
+                  onClick={() => setSelectedId(item.order_id)}
+                  aria-pressed={selectedId === item.order_id}
+                >
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <p className="font-medium">{item.customer_name}</p>
+                      <p className="text-xs text-muted">{item.order_number} · {item.branch_name}</p>
+                    </div>
+                    <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium">{item.qty_bottles} botol</span>
                   </div>
-                  <span className="rounded-full bg-accent px-2 py-0.5 text-xs font-medium">{item.qty_bottles} botol</span>
-                </div>
-                <p className="mt-2 text-xs text-muted line-clamp-2">{item.address}</p>
-                <div className="mt-3 flex flex-wrap gap-2">
+                  <p className="mt-2 text-xs text-muted line-clamp-2">{item.address}</p>
+                </button>
+                <div className="mt-3 flex flex-wrap items-center gap-2">
                   {(item.gmaps_link || item.latitude) && (
                     <a
                       href={item.gmaps_link ?? `https://maps.google.com/?q=${item.latitude},${item.longitude}`}
@@ -132,12 +154,16 @@ export default function PendingMapPage() {
                       rel="noreferrer"
                       className="btn-secondary !px-2 !py-1 !text-xs"
                     >
-                      <MapPin className="mr-1 inline h-3 w-3" />
+                      <MapPin className="mr-1 inline h-3 w-3" aria-hidden />
                       Maps
                     </a>
                   )}
+                  <label htmlFor={`courier-${item.order_id}`} className="sr-only">
+                    Assign kurir untuk {item.customer_name}
+                  </label>
                   <select
-                    className="rounded-lg border border-border px-2 py-1 text-xs"
+                    id={`courier-${item.order_id}`}
+                    className="min-h-9 rounded-lg border border-border px-2 py-1 text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50"
                     value=""
                     onChange={(e) => assignCourier(item.order_id, e.target.value)}
                   >
@@ -162,7 +188,9 @@ export default function PendingMapPage() {
         </div>
       )}
 
-      <Link href="/orders" className="text-sm text-primary hover:underline">← Kembali ke daftar order</Link>
+      <Link href="/orders" className="text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50 focus-visible:ring-offset-2 rounded">
+        ← Kembali ke daftar order
+      </Link>
     </div>
   );
 }

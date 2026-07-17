@@ -24,13 +24,19 @@ export default function CustomersPage() {
     geo: emptyGeo,
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   function loadCustomers() {
     setLoading(true);
-    const qs = new URLSearchParams({ limit: "100" });
+    setError("");
+    const qs = new URLSearchParams({ limit: "200" });
     if (search) qs.set("search", search);
     api<Customer[]>(`/api/v1/customers?${qs}`, {}, getToken())
       .then(setCustomers)
+      .catch(() => {
+        setCustomers([]);
+        setError("Tidak bisa memuat customer. Pastikan API backend aktif di port 8000.");
+      })
       .finally(() => setLoading(false));
   }
 
@@ -68,29 +74,60 @@ export default function CustomersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold">Customer</h1>
+          <h1 className="font-display text-2xl font-bold text-primary-dark">Customer</h1>
           <p className="text-sm text-muted">{customers.length} customer ditampilkan</p>
         </div>
         <button
+          type="button"
           onClick={() => setShowForm(!showForm)}
-          className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white"
+          className="btn-primary"
+          aria-expanded={showForm}
         >
           + Customer Baru
         </button>
       </div>
 
-      <input
-        className="w-full max-w-md rounded-lg border border-border px-3 py-2"
-        placeholder="Cari nama atau telepon..."
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+      <div>
+        <label htmlFor="customer-search" className="sr-only">Cari customer</label>
+        <input
+          id="customer-search"
+          className="input-field max-w-md"
+          placeholder="Cari nama atau telepon..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      {error && (
+        <p className="alert-error" role="alert">{error}</p>
+      )}
 
       {showForm && (
-        <form onSubmit={onSubmit} className="grid gap-4 rounded-xl border border-border bg-card p-5">
+        <form onSubmit={onSubmit} className="card grid gap-4 p-5">
           <div className="grid gap-3 sm:grid-cols-2">
-            <input className="input-field" placeholder="Nama" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
-            <input className="input-field" placeholder="Telepon" type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} required />
+            <div>
+              <label htmlFor="new-customer-name" className="mb-1 block text-sm font-medium">Nama</label>
+              <input
+                id="new-customer-name"
+                className="input-field"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="new-customer-phone" className="mb-1 block text-sm font-medium">Telepon</label>
+              <input
+                id="new-customer-phone"
+                className="input-field"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                required
+              />
+            </div>
           </div>
           <div>
             <label className="mb-1 block text-sm font-medium">Alamat & Lokasi GPS</label>
@@ -101,9 +138,18 @@ export default function CustomersPage() {
               onChange={(geo) => setForm({ ...form, geo })}
             />
           </div>
-          <select className="input-field" value={form.branch_id} onChange={(e) => setForm({ ...form, branch_id: e.target.value })} required>
-            {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
-          </select>
+          <div>
+            <label htmlFor="new-customer-branch" className="mb-1 block text-sm font-medium">Cabang</label>
+            <select
+              id="new-customer-branch"
+              className="input-field"
+              value={form.branch_id}
+              onChange={(e) => setForm({ ...form, branch_id: e.target.value })}
+              required
+            >
+              {branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+          </div>
           <button type="submit" className="btn-primary">Simpan</button>
         </form>
       )}
@@ -117,10 +163,11 @@ export default function CustomersPage() {
         />
       )}
 
+      <div aria-live="polite" aria-busy={loading}>
       {loading ? (
         <p className="text-muted">Memuat...</p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <div className="table-responsive overflow-x-auto rounded-xl border border-border bg-card">
           <table className="w-full min-w-[700px] text-sm">
             <thead>
               <tr className="border-b border-border bg-accent/40 text-left text-muted">
@@ -152,10 +199,11 @@ export default function CustomersPage() {
                   <td className="px-4 py-3">{c.churn_status}</td>
                   <td className="px-4 py-3">
                     <button
+                      type="button"
                       onClick={() => setEditCustomer(c)}
-                      className="flex items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs hover:bg-accent"
+                      className="btn-secondary flex items-center gap-1 !px-2 !py-1 !text-xs"
                     >
-                      <Pencil className="h-3 w-3" />
+                      <Pencil className="h-3 w-3" aria-hidden />
                       Edit
                     </button>
                   </td>
@@ -165,6 +213,7 @@ export default function CustomersPage() {
           </table>
         </div>
       )}
+      </div>
     </div>
   );
 }

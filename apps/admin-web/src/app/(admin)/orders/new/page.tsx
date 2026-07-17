@@ -133,7 +133,7 @@ export default function NewOrderPage() {
       <header className="mb-5">
         <h1 className="font-display text-xl font-bold text-primary-dark sm:text-2xl">Input Order</h1>
         <p className="mt-0.5 text-xs text-muted sm:text-sm">
-          1 botol Rp38rb · 2 botol Rp74rb · Deposit Rp10rb/botol baru
+          Harga susu mengikuti tier produk · Deposit Rp10rb/botol baru
         </p>
       </header>
 
@@ -151,7 +151,8 @@ export default function NewOrderPage() {
                       key={b.id}
                       type="button"
                       onClick={() => handleBranchChange(b.id)}
-                      className={`rounded-lg px-3 py-2 text-sm font-medium transition ${
+                      aria-pressed={branchId === b.id}
+                      className={`rounded-lg px-3 py-2 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta focus-visible:ring-offset-2 ${
                         branchId === b.id
                           ? "bg-primary text-white shadow-sm"
                           : "border border-border bg-white text-foreground hover:bg-accent"
@@ -183,18 +184,19 @@ export default function NewOrderPage() {
 
                 {/* Qty botol */}
                 <div>
-                  <label className="mb-2 block text-sm font-medium">Jumlah Botol</label>
+                  <label htmlFor="qty-bottles" className="mb-2 block text-sm font-medium">Jumlah Botol</label>
                   <div className="flex items-center gap-2 rounded-xl border border-border bg-accent/20 p-2">
                     <button
                       type="button"
                       onClick={() => setQtyBottles((q) => Math.max(1, q - 1))}
                       disabled={qtyBottles <= 1}
-                      className="touch-target rounded-lg bg-white shadow-sm disabled:opacity-40"
+                      className="touch-target rounded-lg bg-white shadow-sm disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50"
                       aria-label="Kurangi"
                     >
                       <Minus className="h-4 w-4" />
                     </button>
                     <input
+                      id="qty-bottles"
                       type="number"
                       min={1}
                       max={50}
@@ -209,7 +211,7 @@ export default function NewOrderPage() {
                       type="button"
                       onClick={() => setQtyBottles((q) => Math.min(50, q + 1))}
                       disabled={qtyBottles >= 50}
-                      className="touch-target rounded-lg bg-white shadow-sm disabled:opacity-40"
+                      className="touch-target rounded-lg bg-white shadow-sm disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50"
                       aria-label="Tambah"
                     >
                       <Plus className="h-4 w-4" />
@@ -235,8 +237,9 @@ export default function NewOrderPage() {
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
-                    <label className="mb-1 block text-sm font-medium">Kurir</label>
+                    <label htmlFor="order-courier" className="mb-1 block text-sm font-medium">Kurir</label>
                     <select
+                      id="order-courier"
                       className="input-field"
                       value={courierId}
                       onChange={(e) => setCourierId(e.target.value)}
@@ -248,8 +251,9 @@ export default function NewOrderPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="mb-1 block text-sm font-medium">Catatan</label>
+                    <label htmlFor="order-notes" className="mb-1 block text-sm font-medium">Catatan</label>
                     <input
+                      id="order-notes"
                       className="input-field"
                       placeholder="Opsional..."
                       value={notes}
@@ -315,19 +319,20 @@ export default function NewOrderPage() {
                     {/* Edit deposit inline */}
                     <div className="rounded-lg border border-border/80 bg-background p-3">
                       <div className="mb-1.5 flex items-center justify-between">
-                        <label className="text-xs font-medium text-muted">Deposit (edit)</label>
+                        <label htmlFor="order-deposit" className="text-xs font-medium text-muted">Deposit (edit)</label>
                         {depositManual && (
                           <button
                             type="button"
                             onClick={resetDeposit}
-                            className="flex items-center gap-0.5 text-xs text-primary"
+                            className="flex items-center gap-0.5 text-xs text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50 rounded"
                           >
-                            <RotateCcw className="h-3 w-3" />
+                            <RotateCcw className="h-3 w-3" aria-hidden />
                             Reset
                           </button>
                         )}
                       </div>
                       <input
+                        id="order-deposit"
                         type="number"
                         min={0}
                         step={10000}

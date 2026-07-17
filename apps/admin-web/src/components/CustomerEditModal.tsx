@@ -1,9 +1,10 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { api } from "@/lib/api";
 import { getToken } from "@/lib/auth";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import GeoLocationField, { type GeoValue } from "@/components/GeoLocationField";
 import type { Branch, Customer } from "@/types";
 
@@ -29,6 +30,9 @@ export default function CustomerEditModal({ customer, branches, onClose, onSaved
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const dialogRef = useRef<HTMLDivElement>(null);
+
+  useFocusTrap(dialogRef, true, onClose);
 
   useEffect(() => {
     document.body.style.overflow = "hidden";
@@ -67,34 +71,56 @@ export default function CustomerEditModal({ customer, branches, onClose, onSaved
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card shadow-xl">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={onClose}
+      role="presentation"
+    >
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-customer-title"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
         <div className="flex items-center justify-between border-b border-border px-5 py-4">
-          <h2 className="text-lg font-semibold">Edit Customer</h2>
-          <button onClick={onClose} className="rounded-lg p-1 text-muted hover:bg-accent">
+          <h2 id="edit-customer-title" className="text-lg font-semibold">Edit Customer</h2>
+          <button
+            type="button"
+            onClick={onClose}
+            className="touch-target rounded-lg p-1 text-muted hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50"
+            aria-label="Tutup dialog"
+          >
             <X className="h-5 w-5" />
           </button>
         </div>
 
         <form onSubmit={onSubmit} className="space-y-4 p-5">
           <div className="grid gap-3 sm:grid-cols-2">
-            <input
-              className="input-field"
-              placeholder="Nama"
-              value={form.name}
-              onChange={(e) => setForm({ ...form, name: e.target.value })}
-              required
-            />
-            <input
-              className="input-field"
-              placeholder="Telepon"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              value={form.phone}
-              onChange={(e) => setForm({ ...form, phone: e.target.value })}
-              required
-            />
+            <div>
+              <label htmlFor="edit-customer-name" className="mb-1 block text-sm font-medium">Nama</label>
+              <input
+                id="edit-customer-name"
+                className="input-field"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+                required
+              />
+            </div>
+            <div>
+              <label htmlFor="edit-customer-phone" className="mb-1 block text-sm font-medium">Telepon</label>
+              <input
+                id="edit-customer-phone"
+                className="input-field"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={form.phone}
+                onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                required
+              />
+            </div>
           </div>
 
           <div>
@@ -109,32 +135,40 @@ export default function CustomerEditModal({ customer, branches, onClose, onSaved
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
-            <select
-              className="input-field"
-              value={form.branch_id}
-              onChange={(e) => setForm({ ...form, branch_id: e.target.value })}
-            >
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>{b.name}</option>
-              ))}
-            </select>
-            <select
-              className="input-field"
-              value={form.churn_status}
-              onChange={(e) => setForm({ ...form, churn_status: e.target.value })}
-            >
-              <option value="active">Active</option>
-              <option value="churn">Churn</option>
-            </select>
+            <div>
+              <label htmlFor="edit-customer-branch" className="mb-1 block text-sm font-medium">Cabang</label>
+              <select
+                id="edit-customer-branch"
+                className="input-field"
+                value={form.branch_id}
+                onChange={(e) => setForm({ ...form, branch_id: e.target.value })}
+              >
+                {branches.map((b) => (
+                  <option key={b.id} value={b.id}>{b.name}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="edit-customer-status" className="mb-1 block text-sm font-medium">Status</label>
+              <select
+                id="edit-customer-status"
+                className="input-field"
+                value={form.churn_status}
+                onChange={(e) => setForm({ ...form, churn_status: e.target.value })}
+              >
+                <option value="active">Active</option>
+                <option value="churn">Churn</option>
+              </select>
+            </div>
           </div>
 
-          {error && <p className="text-sm text-danger">{error}</p>}
+          {error && <p className="text-sm text-danger" role="alert">{error}</p>}
 
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={onClose} className="btn-secondary">
               Batal
             </button>
-            <button type="submit" disabled={saving} className="btn-primary">
+            <button type="submit" disabled={saving} className="btn-primary disabled:opacity-50">
               {saving ? "Menyimpan..." : "Simpan"}
             </button>
           </div>

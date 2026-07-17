@@ -46,10 +46,12 @@ export default function BottleTracingPage() {
           <p className="text-sm text-muted">Tracking deposit botol yang masih ada di customer</p>
         </div>
         <button
+          type="button"
           onClick={load}
           className="btn-secondary flex items-center gap-1 !py-2"
+          aria-label="Refresh data botol"
         >
-          <RefreshCw className="h-4 w-4" />
+          <RefreshCw className="h-4 w-4" aria-hidden />
           Refresh
         </button>
       </div>
@@ -74,9 +76,11 @@ export default function BottleTracingPage() {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter cabang">
         <button
+          type="button"
           onClick={() => setBranchFilter("")}
+          aria-pressed={!branchFilter}
           className={`btn-secondary !py-1.5 !text-xs ${!branchFilter ? "!bg-accent" : ""}`}
         >
           Semua
@@ -84,7 +88,9 @@ export default function BottleTracingPage() {
         {branches.map((b) => (
           <button
             key={b.id}
+            type="button"
             onClick={() => setBranchFilter(b.id)}
+            aria-pressed={branchFilter === b.id}
             className={`btn-secondary !py-1.5 !text-xs ${branchFilter === b.id ? "!bg-accent" : ""}`}
           >
             {b.name}
@@ -119,8 +125,9 @@ export default function BottleTracingPage() {
                     <td className="px-5 py-3 text-muted">{row.customer_count}</td>
                     <td className="px-5 py-3">
                       <button
+                        type="button"
                         onClick={() => setBranchFilter(row.branch_id)}
-                        className="text-xs text-primary underline"
+                        className="text-xs text-primary underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-terracotta/50 rounded"
                       >
                         Lihat detail
                       </button>
@@ -143,7 +150,9 @@ export default function BottleTracingPage() {
               </span>
             )}
           </h2>
+          <label htmlFor="bottle-search" className="sr-only">Cari customer</label>
           <input
+            id="bottle-search"
             className="input-field max-w-xs !py-1.5"
             placeholder="Cari nama / telepon..."
             value={search}
@@ -151,6 +160,7 @@ export default function BottleTracingPage() {
           />
         </div>
 
+        <div aria-live="polite" aria-busy={loading}>
         {loading ? (
           <p className="px-5 py-8 text-center text-muted">Memuat...</p>
         ) : filteredCustomers.length === 0 ? (
@@ -183,6 +193,7 @@ export default function BottleTracingPage() {
             </table>
           </div>
         )}
+        </div>
       </section>
     </div>
   );
