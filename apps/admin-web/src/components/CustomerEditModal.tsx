@@ -1,0 +1,145 @@
+"use client";
+
+import { FormEvent, useEffect, useState } from "react";
+import { X } from "lucide-react";
+import { api } from "@/lib/api";
+import { getToken } from "@/lib/auth";
+import GeoLocationField, { type GeoValue } from "@/components/GeoLocationField";
+import type { Branch, Customer } from "@/types";
+
+interface Props {
+  customer: Customer;
+  branches: Branch[];
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+export default function CustomerEditModal({ customer, branches, onClose, onSaved }: Props) {
+  const [form, setForm] = useState({
+    name: customer.name,
+    phone: customer.phone,
+    address: customer.address,
+    branch_id: customer.branch_id,
+    churn_status: customer.churn_status,
+    geo: {
+      latitude: customer.latitude ? Number(customer.latitude) : null,
+      longitude: customer.longitude ? Number(customer.longitude) : null,
+      gmaps_link: customer.gmaps_link ?? "",
+    } as GeoValue,
+  });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, []);
+
+  async function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const body: Record<string, unknown> = {
+        name: form.name,
+        phone: form.phone,
+        address: form.address,
+        branch_id: form.branch_id,
+        churn_status: form.churn_status,
+      };
+      if (form.geo.latitude != null) body.latitude = form.geo.latitude;
+      if (form.geo.longitude != null) body.longitude = form.geo.longitude;
+      if (form.geo.gmaps_link) body.gmaps_link = form.geo.gmaps_link;
+
+      await api(`/api/v1/customers/${customer.id}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }, getToken());
+      onSaved();
+      onClose();
+    } catch {
+      setError("Gagal menyimpan perubahan");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-border bg-card shadow-xl">
+        <div className="flex items-center justify-between border-b border-border px-5 py-4">
+          <h2 className="text-lg font-semibold">Edit Customer</h2>
+          <button onClick={onClose} className="rounded-lg p-1 text-muted hover:bg-accent">
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+
+        <form onSubmit={onSubmit} className="space-y-4 p-5">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <input
+              className="input-field"
+              placeholder="Nama"
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              required
+            />
+            <input
+              className="input-field"
+              placeholder="Telepon"
+              type="tel"
+              inputMode="tel"
+              autoComplete="tel"
+              value={form.phone}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })}
+              required
+            />
+          </div>
+
+          <div>
+            <label className="mb-1 block text-sm font-medium">Alamat & Lokasi GPS</label>
+            <GeoLocationField
+              address={form.address}
+              onAddressChange={(address) => setForm({ ...form, address })}
+              value={form.geo}
+              onChange={(geo) => setForm({ ...form, geo })}
+              mapHeight="280px"
+            />
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <select
+              className="input-field"
+              value={form.branch_id}
+              onChange={(e) => setForm({ ...form, branch_id: e.target.value })}
+            >
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>{b.name}</option>
+              ))}
+            </select>
+            <select
+              className="input-field"
+              value={form.churn_status}
+              onChange={(e) => setForm({ ...form, churn_status: e.target.value })}
+            >
+              <option value="active">Active</option>
+              <option value="churn">Churn</option>
+            </select>
+          </div>
+
+          {error && <p className="text-sm text-danger">{error}</p>}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <button type="button" onClick={onClose} className="btn-secondary">
+              Batal
+            </button>
+            <button type="submit" disabled={saving} className="btn-primary">
+              {saving ? "Menyimpan..." : "Simpan"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

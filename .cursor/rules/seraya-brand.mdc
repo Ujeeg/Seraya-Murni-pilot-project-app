@@ -1,0 +1,47 @@
+---
+description: Seraya brand design system — warna, tipografi, pola UI
+alwaysApply: true
+---
+
+# Seraya Brand (eas.works.studio 2026)
+
+Sumber: `Collaterals Design_SERAYA_easstudio_2026_Prev3.pdf` → `apps/admin-web/public/brand/`
+
+## Identitas
+- **Nama:** Seraya (lowercase di wordmark: `seraya`)
+- **Produk:** susu murni pasteurisasi
+- **Tagline:** `#SelaluAdaSeraya`
+- **Jangan** pakai "Origimilk" di UI — gunakan Seraya
+
+## Warna (CSS variables di `globals.css`)
+| Token | Hex | Pemakaian |
+|-------|-----|-----------|
+| `--background` | `#F9F7F2` | Halaman (cream) |
+| `--foreground` | `#2D231E` | Teks utama |
+| `--primary` | `#3C2A21` | Sidebar, heading gelap |
+| `--primary-dark` | `#2D231E` | Nav background |
+| `--terracotta` | `#B3541E` | CTA, aksen blob, highlight |
+| `--accent` | `#E8DFD0` | Paper brown ringan |
+| `--border` | `#E0D5C8` | Border card/input |
+
+Import token: `import { brand } from "@/lib/brand"`
+
+## Tipografi
+- **Display/heading:** Fraunces (`font-display`) — serif elegan
+- **Body/UI:** DM Sans (`font-sans`) — bersih & legibel
+- Wordmark selalu **lowercase**
+
+## Komponen
+- Primary button: class `btn-primary` (terracotta)
+- Card: class `card` (rounded-2xl, border halus)
+- Input: class `input-field` (focus ring terracotta)
+- Dekorasi organik: class `seraya-blob` (opsional, background)
+
+## Assets
+- Logo: `/logo.svg`, mark: `/brand/logo-mark.svg`
+- Collateral preview: `/brand/page-*.png`
+
+## Pola UI
+- Banyak whitespace, hindari border tebal
+- Sidebar gelap coklat espresso, konten cream
+- Badge/highlight pakai terracotta, bukan hijau

@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: origimilk-db
+    environment:
+      POSTGRES_USER: origimilk
+      POSTGRES_PASSWORD: origimilk_dev
+      POSTGRES_DB: origimilk
+    ports:
+      - "5432:5432"
+    volumes:
+      - origimilk_pgdata:/var/lib/postgresql/data
+
+volumes:
+  origimilk_pgdata:

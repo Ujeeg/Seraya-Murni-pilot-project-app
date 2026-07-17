@@ -1,0 +1,38 @@
+{
+  "source": "Collaterals Design_SERAYA_easstudio_2026_Prev3.pdf",
+  "designer": "eas.works.studio",
+  "extracted_pages": 11,
+  "files": [
+    "page-01.png",
+    "page-02.png",
+    "page-03.png",
+    "page-04.png",
+    "page-05.png",
+    "page-06.png",
+    "page-07.png",
+    "page-08.png",
+    "page-09.png",
+    "page-10.png",
+    "page-11.png",
+    "logo-mark.svg"
+  ],
+  "colors": {
+    "background": "#F9F7F2",
+    "foreground": "#2D231E",
+    "primary": "#3C2A21",
+    "primaryDark": "#2D231E",
+    "primaryLight": "#5C4A3E",
+    "terracotta": "#B3541E",
+    "terracottaLight": "#D4763F",
+    "paper": "#E8DFD0",
+    "paperLight": "#F0E6D6",
+    "border": "#E0D5C8",
+    "muted": "#6B5E54"
+  },
+  "typography": {
+    "display": "Fraunces (serif)",
+    "body": "DM Sans (sans-serif)",
+    "wordmark": "lowercase serif"
+  },
+  "tagline": "#SelaluAdaSeraya"
+}

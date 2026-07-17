@@ -1,0 +1,151 @@
+@import "tailwindcss";
+@import "leaflet/dist/leaflet.css";
+
+/* Seraya — Collaterals Design eas.works.studio 2026 */
+:root {
+  --background: #f9f7f2;
+  --foreground: #2d231e;
+  --primary: #3c2a21;
+  --primary-dark: #2d231e;
+  --primary-light: #5c4a3e;
+  --terracotta: #b3541e;
+  --terracotta-light: #d4763f;
+  --accent: #e8dfd0;
+  --accent-warm: #f0e6d6;
+  --card: #ffffff;
+  --border: #e0d5c8;
+  --muted: #6b5e54;
+  --danger: #a63d2f;
+  --warning: #c9851a;
+  --success: #4a6741;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-dark: var(--primary-dark);
+  --color-primary-light: var(--primary-light);
+  --color-terracotta: var(--terracotta);
+  --color-terracotta-light: var(--terracotta-light);
+  --color-accent: var(--accent);
+  --color-accent-warm: var(--accent-warm);
+  --color-card: var(--card);
+  --color-border: var(--border);
+  --color-muted: var(--muted);
+  --color-danger: var(--danger);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --font-sans: var(--font-dm-sans);
+  --font-display: var(--font-fraunces);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+input, select, textarea, button {
+  font: inherit;
+}
+
+.leaflet-container {
+  font-family: inherit;
+  border-radius: 0.75rem;
+  z-index: 0;
+  width: 100%;
+  background: var(--accent-warm);
+}
+
+.map-pin {
+  width: 14px;
+  height: 14px;
+  background: var(--terracotta);
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgba(45, 35, 30, 0.25);
+}
+
+.card {
+  @apply rounded-2xl border border-border bg-card shadow-sm;
+}
+
+.btn-primary {
+  @apply rounded-xl bg-terracotta px-4 py-2.5 text-sm font-medium text-white transition hover:bg-terracotta-light;
+}
+
+.btn-secondary {
+  @apply rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-medium transition hover:bg-accent;
+}
+
+.input-field {
+  @apply w-full rounded-xl border border-border bg-white px-3 py-2.5 text-sm outline-none transition focus:border-terracotta focus:ring-2 focus:ring-terracotta/20;
+}
+
+.touch-target {
+  @apply inline-flex min-h-11 min-w-11 items-center justify-center;
+}
+
+@keyframes skeleton-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.animate-pulse {
+  animation: skeleton-pulse 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .animate-pulse {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+.table-responsive {
+  @apply -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0;
+}
+
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  .mobile-bottom-nav {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+.toggle-track {
+  @apply relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors duration-200;
+}
+
+.toggle-thumb {
+  @apply pointer-events-none inline-block h-5 w-5 translate-x-0.5 rounded-full bg-white shadow transition duration-200;
+}
+
+.alert-error {
+  @apply rounded-lg bg-danger/10 px-4 py-2 text-sm text-danger;
+}
+
+.badge-success {
+  @apply inline-flex items-center rounded-full bg-success/15 px-2 py-0.5 text-xs font-medium text-success;
+}
+
+.badge-muted {
+  @apply inline-flex items-center rounded-full bg-accent px-2 py-0.5 text-xs font-medium text-muted;
+}
+
+/* Dekorasi organik — blob terracotta dari collateral */
+.seraya-blob {
+  position: absolute;
+  border-radius: 60% 40% 55% 45% / 45% 55% 40% 60%;
+  background: color-mix(in srgb, var(--terracotta) 12%, transparent);
+  pointer-events: none;
+}
